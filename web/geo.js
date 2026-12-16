@@ -105,3 +105,26 @@ export function decodePolyline(encoded, precision = 5) {
   }
   return points;
 }
+
+// ---- Netz -------------------------------------------------------------------
+
+/**
+ * fetch mit Zeitgrenze. Ohne sie wartet der Browser auf eine haengende
+ * Verbindung minutenlang oder unbegrenzt, und die App zeigt so lange nur den
+ * Ladezustand. Nominatim und der OSRM-Demoserver sind freiwillige Dienste, die
+ * unter Last nicht ablehnen, sondern einfach nicht antworten.
+ */
+export async function fetchWithTimeout(url, options = {}, { timeoutMs, what }) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...options, signal: controller.signal });
+  } catch (error) {
+    if (controller.signal.aborted) {
+      throw new Error(`${what} antwortet nicht (nach ${Math.round(timeoutMs / 1000)} s abgebrochen). Bitte gleich noch einmal versuchen.`);
+    }
+    throw new Error(`${what} nicht erreichbar: ${error.message}`);
+  } finally {
+    clearTimeout(timer);
+  }
+}

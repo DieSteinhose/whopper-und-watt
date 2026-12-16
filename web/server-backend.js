@@ -2,8 +2,12 @@
 // Routing laufen ueber den Server, weil dort der Cache sitzt und das
 // Anfragelimit von Nominatim eingehalten wird.
 
+import { fetchWithTimeout } from './geo.js';
+
+// Der Server selbst wartet auf Nominatim bis 30 s und auf OSRM bis 90 s,
+// die Zeitgrenze hier muss darueber liegen.
 async function api(path, options) {
-  const response = await fetch(path, options);
+  const response = await fetchWithTimeout(path, options, { timeoutMs: 150000, what: 'Server' });
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || payload.ok === false) {
     throw new Error(payload.error || `Server antwortete mit ${response.status}`);

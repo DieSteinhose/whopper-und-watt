@@ -18,6 +18,7 @@
 import {
   cumulativeDistances,
   decodePolyline,
+  fetchWithTimeout,
   haversineM,
   resample,
   routeMatch,
@@ -34,7 +35,7 @@ const parts = new Map();
 
 function fetchPart(url) {
   if (!parts.has(url)) {
-    parts.set(url, fetch(url).then((response) => {
+    parts.set(url, fetchWithTimeout(url, {}, { timeoutMs: 60000, what: 'Datenbestand' }).then((response) => {
       if (!response.ok) throw new Error(`Datenbestand nicht ladbar (${response.status})`);
       return response.json();
     }).catch((error) => {
@@ -175,7 +176,8 @@ export const localBackend = {
 
   async geocode(query) {
     const url = `${NOMINATIM}?${new URLSearchParams({ q: query, format: 'jsonv2', limit: '1' })}`;
-    const response = await fetch(url, { headers: { 'Accept-Language': 'de' } });
+    const response = await fetchWithTimeout(url, { headers: { 'Accept-Language': 'de' } },
+      { timeoutMs: 15000, what: 'Ortssuche (Nominatim)' });
     if (!response.ok) throw new Error(`Ortssuche fehlgeschlagen (${response.status})`);
     const results = await response.json();
     if (!results.length) throw new Error(`Ort "${query}" nicht gefunden`);
@@ -190,7 +192,7 @@ export const localBackend = {
     const coordinates = waypoints.map(([lat, lon]) => `${lon},${lat}`).join(';');
     const url = `${OSRM}/route/v1/driving/${coordinates}` +
       '?overview=full&geometries=polyline&alternatives=false&steps=false&annotations=duration';
-    const response = await fetch(url);
+    const response = await fetchWithTimeout(url, {}, { timeoutMs: 30000, what: 'Routing (OSRM)' });
     if (!response.ok) throw new Error(`Routing fehlgeschlagen (${response.status})`);
     const payload = await response.json();
     if (payload.code !== 'Ok' || !payload.routes?.length) {

@@ -320,8 +320,17 @@ function currentPosition() {
       reject(new Error('Dieses Gerät liefert keinen Standort. Ort bitte eintippen.'));
       return;
     }
-    navigator.geolocation.getCurrentPosition(resolve, () => {
-      reject(new Error('Kein Standort verfügbar. Freigabe prüfen oder Ort eintippen.'));
+    // Die timeout-Option zaehlt erst ab erteilter Freigabe. Bleibt die Abfrage
+    // unbeantwortet oder meldet sich das Geraet nie (bekannt bei installierten
+    // PWAs), kaeme weder Erfolg noch Fehler, und die App laede ewig.
+    const fail = () => reject(new Error('Kein Standort verfügbar. Freigabe prüfen oder Ort eintippen.'));
+    const guard = setTimeout(fail, 20000);
+    navigator.geolocation.getCurrentPosition((position) => {
+      clearTimeout(guard);
+      resolve(position);
+    }, () => {
+      clearTimeout(guard);
+      fail();
     }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 120000 });
   });
 }
